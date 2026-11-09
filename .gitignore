@@ -1,0 +1,28 @@
+# Virtual Environment
+venv/
+.venv/
+env/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Model Weights (File besar .pt tidak di-push ke GitHub)
+weights/*.pt
+!weights/README.md
+
+# Audio Test Temporer
+*.wav
+*.mp3
+*.m4a
+
+# IDE & OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Environment Variables
+.env
