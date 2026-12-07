@@ -163,12 +163,16 @@ class WritingAssessmentService:
 
         # Generate kartu feedback
         feedback_items = []
+        corrected_text = text
         if payload.generate_feedback:
-            feedback_items = FeedbackService.generate_essay_feedback(text)
+            feedback_items, corrected_text = FeedbackService.generate_essay_feedback(
+                text
+            )
 
         return WritingAssessmentResponse(
             word_count=word_count,
             character_count=char_count,
             scores=score_details,
             feedback=feedback_items,
+            corrected_text=corrected_text,
         )

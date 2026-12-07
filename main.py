@@ -4,7 +4,12 @@ from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 
 from src.configs.config import settings
-from src.controllers import SpeakingAssessmentController, WritingAssessmentController
+from src.configs.seeder import seed_cefr_levels
+from src.controllers import (
+    SpeakingAssessmentController,
+    WritingAssessmentController,
+    HistoryController,
+)
 from src.payloads.responses.CommonResponse import payload_response
 
 
@@ -16,6 +21,7 @@ async def lifespan(app: FastAPI):
     print(f"🔧 Device Aktif: {settings.DEVICE.upper()}")
     print(f"📁 Direktori Weights: {settings.WEIGHTS_DIR}")
     print("=" * 60)
+    seed_cefr_levels()
     yield
     print("🛑 Mematikan server...")
 
@@ -42,6 +48,7 @@ app.add_middleware(
 # Mendaftarkan Router Controller
 app.include_router(WritingAssessmentController.router, prefix="/api")
 app.include_router(SpeakingAssessmentController.router, prefix="/api")
+app.include_router(HistoryController.router, prefix="/api")
 
 
 @app.get("/", status_code=status.HTTP_200_OK, tags=["System Health"])

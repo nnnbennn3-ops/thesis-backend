@@ -7,3 +7,7 @@ transformers>=4.38.0
 numpy>=1.26.0
 librosa>=0.10.1
 soundfile>=0.12.1
+sqlalchemy>=2.0.29
+alembic>=1.13.1
+pyodbc>=5.1.0
+python-dotenv>=1.0.1

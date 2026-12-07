@@ -11,22 +11,38 @@ class AudioUtil:
 
     @classmethod
     def load_audio_from_bytes(cls, audio_bytes: bytes) -> tuple[np.ndarray, float]:
-        """Memuat audio dari bytes ke numpy array float32 pada 16kHz mono.
+        """Memuat audio dari bytes ke numpy array float32 pada 16kHz mono."""
+        print(
+            f"[AudioUtil] Menerima {len(audio_bytes)} bytes | Header: {audio_bytes[:16]}"
+        )
 
-        Returns:
-            audio_array: numpy 1D array (16kHz mono)
-            duration_seconds: panjang durasi rekaman dalam detik
-        """
         try:
             audio_data, sr = sf.read(io.BytesIO(audio_bytes), dtype="float32")
-        except Exception:
-            audio_data, sr = librosa.load(
-                io.BytesIO(audio_bytes),
-                sr=cls.TARGET_SAMPLE_RATE,
-                mono=True,
-            )
-            duration = float(len(audio_data) / cls.TARGET_SAMPLE_RATE)
-            return audio_data, duration
+        except Exception as sf_err:
+            # Fallback 1: scipy.io.wavfile (toleran terhadap header WAV non-standar Android)
+            try:
+                from scipy.io import wavfile
+
+                sr, raw_wav = wavfile.read(io.BytesIO(audio_bytes))
+                if np.issubdtype(raw_wav.dtype, np.integer):
+                    max_val = np.iinfo(raw_wav.dtype).max
+                    audio_data = raw_wav.astype(np.float32) / float(max_val)
+                else:
+                    audio_data = raw_wav.astype(np.float32)
+            except Exception:
+                # Fallback 2: librosa
+                try:
+                    audio_data, sr = librosa.load(
+                        io.BytesIO(audio_bytes),
+                        sr=cls.TARGET_SAMPLE_RATE,
+                        mono=True,
+                    )
+                    duration = float(len(audio_data) / cls.TARGET_SAMPLE_RATE)
+                    return audio_data, duration
+                except Exception as lib_err:
+                    raise RuntimeError(
+                        f"Gagal membaca audio ({sf_err} | {lib_err}). Header={audio_bytes[:16]!r}"
+                    )
 
         if len(audio_data.shape) > 1:
             audio_data = np.mean(audio_data, axis=1)

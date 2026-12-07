@@ -56,41 +56,42 @@ class FeedbackService:
         return corrected.strip()
 
     @classmethod
-    def generate_essay_feedback(cls, text: str) -> list[WritingFeedbackItem]:
-        """Menganalisis teks esai secara dinamis dan menghasilkan kartu koreksi."""
+    def generate_essay_feedback(
+        cls, text: str
+    ) -> tuple[list[WritingFeedbackItem], str]:
+        """Menganalisis teks esai secara dinamis, mengumpulkan kalimat terkoreksi & kartu koreksi."""
         feedback_cards: list[WritingFeedbackItem] = []
+        corrected_sentences: list[str] = []
 
-        # 1. Pecah teks esai menjadi kalimat-kalimat
         sentences = re.split(r"(?<=[.!?])\s+", text.strip())
 
         for sentence in sentences:
-            if len(sentence.strip()) < 5:
+            clean_sentence = sentence.strip()
+            if len(clean_sentence) < 3:
                 continue
 
-            # Koreksi kalimat secara dinamis via AI T5
-            corrected_sentence = cls.correct_sentence_ai(sentence)
+            corrected_sentence = cls.correct_sentence_ai(clean_sentence)
+            corrected_sentences.append(corrected_sentence)
 
-            # Jika kalimat sudah sempurna tanpa kesalahan, lewati
-            if sentence.strip() == corrected_sentence.strip():
+            if clean_sentence == corrected_sentence:
                 continue
 
-            # 2. Bandingkan perbedaan kata (SequenceMatcher diffing)
-            orig_words = sentence.strip().split()
-            corr_words = corrected_sentence.strip().split()
+            orig_words = clean_sentence.split()
+            corr_words = corrected_sentence.split()
 
             matcher = SequenceMatcher(None, orig_words, corr_words)
             for tag, i1, i2, j1, j2 in matcher.get_opcodes():
                 if tag in ("replace", "delete", "insert"):
-                    original_phrase = " ".join(orig_words[i1:i2])
-                    suggested_phrase = " ".join(corr_words[j1:j2])
+                    original_phrase = "".join(orig_words[i1:i2])
+                    suggested_phrase = "".join(corr_words[j1:j2])
 
-                    # Hindari kartu kosong
                     if not original_phrase and not suggested_phrase:
                         continue
 
-                    explanation = cls._generate_explanation(
+                    error_type, explanation = cls._generate_explanation(
                         tag, original_phrase, suggested_phrase
                     )
+
                     feedback_cards.append(
                         WritingFeedbackItem(
                             original_phrase=original_phrase
@@ -100,22 +101,53 @@ class FeedbackService:
                             if suggested_phrase
                             else "[Omit]",
                             explanation=explanation,
-                            error_type="Grammar / Usage",
+                            error_type=error_type,
                         )
                     )
 
-            if len(feedback_cards) >= 6:
-                break
-
-        return feedback_cards[:6]
+        full_corrected_text = " ".join(corrected_sentences)
+        return feedback_cards[:10], full_corrected_text
 
     @staticmethod
-    def _generate_explanation(tag: str, original: str, suggested: str) -> str:
-        """Membuat narasi penjelasan edukatif secara otomatis berdasarkan tipe perubahan."""
-        if tag == "replace":
-            return f"Frasa '{original}' sebaiknya diubah menjadi '{suggested}' agar lebih tepat secara tata bahasa konteks."
+    def _generate_explanation(
+        tag: str, original: str, suggested: str
+    ) -> tuple[str, str]:
+        """Membuat narasi penjelasan edukatif cerdas berdasarkan tipe perbaikan kata."""
+        orig_lower = original.lower().strip()
+        sugg_lower = suggested.lower().strip()
+
+        if tag == "insert":
+            return (
+                "Missing Word",
+                f"Perlu menambahkan kata '{suggested}' agar struktur kalimat lengkap dan gramatikal.",
+            )
         elif tag == "delete":
-            return f"Kata '{original}' redundan atau tidak diperlukan dalam struktur kalimat ini."
-        elif tag == "insert":
-            return f"Perlu menambahkan kata '{suggested}' untuk melengkapi struktur kalimat."
-        return "Perbaikan tata bahasa untuk kejelasan makna."
+            return (
+                "Redundancy",
+                f"Kata '{original}' redundan atau tidak diperlukan dalam struktur kalimat ini.",
+            )
+
+        if sugg_lower == f"{orig_lower}s" or sugg_lower == f"{orig_lower}es":
+            return (
+                "Plural Noun",
+                f"Kata benda '{original}' sebaiknya berbentuk jamak ('{suggested}') karena menyatakan kuantitas lebih dari satu.",
+            )
+        elif orig_lower == "for" and (
+            sugg_lower == "to" or sugg_lower.startsWith("to ")
+        ):
+            return (
+                "Infinitive Of Purpose",
+                f"Gunakan bentuk to-infinitive ('{suggested}') untuk menyatakan tujuan aktivitas, bukan 'for'.",
+            )
+        elif (orig_lower.endswith("s") and not sugg_lower.endswith("s")) or (
+            not orig_lower.endswith("s") and sugg_lower.endswith("s")
+        ):
+            return (
+                "Subject-Verb Agreement",
+                f"Bentuk kata kerja '{original}' perlu disesuaikan dengan subjek kalimat menjadi '{suggested}'.",
+            )
+
+        return (
+            "Grammar / Word Choice",
+            f"Frasa '{original}' sebaiknya diubah menjadi '{suggested}' agar lebih tepat dan natural sesuai konteks.",
+        )

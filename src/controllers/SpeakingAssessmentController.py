@@ -1,6 +1,9 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy.orm import Session
 
+from src.configs.database import get_db
 from src.payloads.responses.CommonResponse import payload_response
+from src.services.HistoryService import HistoryService
 from src.services.SpeakingAssessmentService import SpeakingAssessmentService
 
 router = APIRouter(tags=["Speaking Assessment"], prefix="/v1/speaking")
@@ -13,11 +16,13 @@ async def assess_speaking_audio(
     audio_file: UploadFile = File(
         ..., description="File rekaman suara siswa (.wav, .m4a, .mp3, dll.)"
     ),
+    db: Session = Depends(get_db),
 ):
     """Endpoint untuk mentranskripsi dan menilai kemampuan wicara bahasa Inggris.
 
     Menerima upload file audio, menjalankan Speech-to-Text via Whisper (Beam Search 5),
-    dan menghitung skor 4 dimensi (Accuracy, Fluency, Prosodic, Total) serta WPM.
+    menghitung skor 4 dimensi (Accuracy, Fluency, Prosodic, Total) serta WPM,
+    dan menyimpan hasilnya ke database history.
     """
     # 1. Validasi ekstensi file audio
     filename = audio_file.filename or ""
@@ -38,8 +43,9 @@ async def assess_speaking_audio(
                 detail="File audio kosong (0 bytes).",
             )
 
-        # 3. Jalankan penilaian suara via Whisper Service
+        # 3. Jalankan penilaian suara via Whisper Service & simpan history
         result = SpeakingAssessmentService.assess_audio(audio_bytes)
+        HistoryService.save_speaking_history(db, result)
 
         return payload_response(
             status_code=status.HTTP_200_OK,

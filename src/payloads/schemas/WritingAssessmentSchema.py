@@ -45,3 +45,4 @@ class WritingAssessmentResponse(BaseModel):
     character_count: int
     scores: WritingScoreDetail
     feedback: list[WritingFeedbackItem] = []
+    corrected_text: str = ""
